@@ -18,10 +18,13 @@ public class Student {
     private String div;
 
     @ElementCollection
-    private List<Integer> sem1Marks = new ArrayList<>(Arrays.asList(0,0,0,0,0,0));
+    private List<String> subjectNames = new ArrayList<>();
 
     @ElementCollection
-    private List<Integer> sem2Marks = new ArrayList<>(Arrays.asList(0,0,0,0,0,0));
+    private List<Integer> sem1Marks = new ArrayList<>();
+
+    @ElementCollection
+    private List<Integer> sem2Marks = new ArrayList<>();
 
     private int sem1Total;
     private double sem1Percentage;
@@ -66,4 +69,7 @@ public class Student {
 
     public String getSem2Result() { return sem2Result; }
     public void setSem2Result(String sem2Result) { this.sem2Result = sem2Result; }
+
+    public List<String> getSubjectNames(){ return subjectNames;}
+    public void setSubjectNames(List<String> subjectNames){this.subjectNames=subjectNames;}
 }

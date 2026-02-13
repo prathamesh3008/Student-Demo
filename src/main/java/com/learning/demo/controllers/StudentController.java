@@ -1,19 +1,19 @@
 package com.learning.demo.controllers;
-
+import org.springframework.web.bind.annotation.RequestParam;
 import com.learning.demo.model.Student;
+import java.util.ArrayList;
+import java.util.List;
 import com.learning.demo.repo.StudentRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
-
-import java.util.List;
 import java.util.stream.Collectors;
 
 @Controller
 public class StudentController {
-
+    private List<Student> studentsList=new ArrayList<>();
     private final StudentRepository repository;
 
     public StudentController(StudentRepository repository) {
@@ -22,74 +22,105 @@ public class StudentController {
 
     @GetMapping("/")
     public String openPage(Model model) {
-        model.addAttribute("student", new Student());
+
+        studentsList.clear();
+
+        Student student = new Student();
+
+        student.getSubjectNames().add("");
+        student.getSem1Marks().add(0);
+        student.getSem2Marks().add(0);
+
+        studentsList.add(student);
+
+        model.addAttribute("studentsList", studentsList);
+
         return "student";
     }
-
     @PostMapping("/saveAll")
-    public String saveAll(@ModelAttribute Student student, Model model) {
+    public String saveAll(@ModelAttribute("studentsList") ArrayList<Student> studentsList,
+                          Model model)
+    {
+        this.studentsList=studentsList;
+        for (Student student : studentsList) {
 
-        if (student.getRollNo() == null) {
-            model.addAttribute("error", "Roll No is required");
-            model.addAttribute("student", student);
-            return "student";
+            if (student.getRollNo() == null) continue;
+
+            int sem1Total = 0;
+            for (Integer m : student.getSem1Marks()) {
+                if (m != null) sem1Total += m;
+            }
+
+            int sem2Total = 0;
+            for (Integer m : student.getSem2Marks()) {
+                if (m != null) sem2Total += m;
+            }
+
+            student.setSem1Total(sem1Total);
+            student.setSem2Total(sem2Total);
+
+            int subjectCount = student.getSubjectNames().size();
+
+            student.setSem1Percentage(subjectCount == 0 ? 0 : (sem1Total * 100.0) / (subjectCount * 100));
+            student.setSem2Percentage(subjectCount == 0 ? 0 : (sem2Total * 100.0) / (subjectCount * 100));
+
+            student.setSem1Result(calculateResult(student.getSem1Marks()));
+            student.setSem2Result(calculateResult(student.getSem2Marks()));
+
+            if ("PASS".equals(student.getSem2Result())) {
+                student.setStd(promoteStd(student.getStd()));
+            }
+
+            repository.save(student);
         }
 
-        Student existing = repository.findByRollNo(student.getRollNo())
-                .orElseGet(() -> {
-                    Student s = new Student();
-                    s.setRollNo(student.getRollNo());
-                    s.setName(student.getName());
-                    s.setStd(student.getStd());
-                    s.setDiv(student.getDiv());
-                    return s;
-                });
+        model.addAttribute("studentsList", studentsList);
 
-        if (student.getName() != null) existing.setName(student.getName());
-        if (student.getStd() != null) existing.setStd(student.getStd());
-        if (student.getDiv() != null) existing.setDiv(student.getDiv());
-
-        existing.setSem1Marks(cleanMarks(student.getSem1Marks()));
-        existing.setSem2Marks(cleanMarks(student.getSem2Marks()));
-
-        int sem1Total = sumMarks(existing.getSem1Marks());
-        int sem2Total = sumMarks(existing.getSem2Marks());
-
-        existing.setSem1Total(sem1Total);
-        existing.setSem2Total(sem2Total);
-
-        existing.setSem1Percentage((sem1Total / 600.0) * 100);
-        existing.setSem2Percentage((sem2Total / 600.0) * 100);
-
-        existing.setSem1Result(calculateResult(existing.getSem1Marks()));
-        existing.setSem2Result(calculateResult(existing.getSem2Marks()));
-
-        if ("PASS".equals(existing.getSem2Result())) {
-            existing.setStd(promoteStd(existing.getStd()));
-        }
-
-        repository.save(existing);
-        model.addAttribute("student", existing);
-        model.addAttribute("success", "Student data saved successfully");
+        model.addAttribute("success", "Students saved successfully");
 
         return "student";
     }
+    @PostMapping("/addStudent")
+    public String addStudent(@ModelAttribute("studentsList") ArrayList<Student> studentsList,
+                             Model model) {
 
-    private List<Integer> cleanMarks(List<Integer> marks) {
-        if (marks == null) {
-            return List.of(0, 0, 0, 0, 0, 0);
+        this.studentsList = studentsList;
+
+        Student student = new Student();
+
+        student.getSubjectNames().add("");
+        student.getSem1Marks().add(0);
+        student.getSem2Marks().add(0);
+
+        this.studentsList.add(student);
+
+        model.addAttribute("studentsList", this.studentsList);
+
+        return "student";
+    }
+    @GetMapping("/search")
+    public String searchStudent(@RequestParam Integer rollNo, Model model)
+    {
+        studentsList.clear();
+
+        Student student=repository.findById(rollNo).orElse(null);
+
+        if(student==null)
+        {
+            student=new Student();
+            student.getSubjectNames().add("");
+            student.getSem1Marks().add(0);
+            student.getSem2Marks().add(0);
+
+            model.addAttribute("error","No record found");
         }
-        return marks.stream()
-                .map(m -> m == null ? 0 : m)
-                .collect(Collectors.toList());
-    }
 
-    private int sumMarks(List<Integer> marks) {
-        return marks.stream()
-                .mapToInt(Integer::intValue)
-                .sum();
-    }
+        studentsList.add(student);
 
+        model.addAttribute("studentsList",studentsList);
+
+        return "student";
+    }
     private String promoteStd(String std) {
         if (std == null || std.isBlank()) {
             return std;
